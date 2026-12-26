@@ -2,7 +2,7 @@
 const express = require("express");
 
 const app = express();
-const PORT = 3000;
+const PORT = process.env.PORT || 3000;
 
 // Middleware
 app.use(express.json());
@@ -25,6 +25,48 @@ const students = [
     }
 ];
 
+// Validate student information
+function validateStudentData(data) {
+    const { name, age, course, email } = data || {};
+
+    if (
+        typeof name !== "string" || !name.trim() ||
+        typeof course !== "string" || !course.trim() ||
+        typeof email !== "string" || !email.trim() ||
+        age === undefined || age === null
+    ) {
+        return "All fields (name, age, course, and email) are required.";
+    }
+
+    if (!Number.isInteger(age) || age <= 0) {
+        return "Age must be a positive whole number.";
+    }
+
+    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    if (!emailPattern.test(email.trim())) {
+        return "Please provide a valid email address.";
+    }
+
+    return null;
+}
+
+// Check whether an email is already registered
+function emailExists(email, excludedStudentId = null) {
+    return students.some(
+        student =>
+            student.id !== excludedStudentId &&
+            student.email.toLowerCase() === email.trim().toLowerCase()
+    );
+}
+
+// Generate the next available student ID
+function generateStudentId() {
+    return students.length > 0
+        ? Math.max(...students.map(student => student.id)) + 1
+        : 1;
+}
+
 // Welcome route
 app.get("/", (req, res) => {
     res.status(200).json({
@@ -36,7 +78,7 @@ app.get("/", (req, res) => {
 // GET: Retrieve all students
 app.get("/api/students", (req, res) => {
     res.status(200).json({
-        message: "Students retrieved successfully",
+        message: "Students retrieved successfully.",
         total: students.length,
         data: students
     });
@@ -46,154 +88,150 @@ app.get("/api/students", (req, res) => {
 app.get("/api/students/:id", (req, res) => {
     const studentId = Number(req.params.id);
 
-    // Validate the ID
     if (!Number.isInteger(studentId) || studentId <= 0) {
         return res.status(400).json({
             message: "Please provide a valid student ID."
         });
     }
 
-    // Find the student
-    const student = students.find(student => student.id === studentId);
+    const student = students.find(
+        student => student.id === studentId
+    );
 
-    // Check whether the student exists
     if (!student) {
         return res.status(404).json({
             message: `Student with ID ${studentId} was not found.`
         });
     }
 
-    // Return the student
     res.status(200).json({
-        message: "Student retrieved successfully",
+        message: "Student retrieved successfully.",
         data: student
     });
 });
 
 // POST: Create a new student
 app.post("/api/students", (req, res) => {
-    const { name, age, course, email } = req.body;
+    const { name, age, course, email } = req.body || {};
 
-    // Validate required fields
-    if (!name || !age || !course || !email) {
+    const validationError = validateStudentData(req.body);
+
+    if (validationError) {
         return res.status(400).json({
-            message: "Please provide name, age, course, and email."
+            message: validationError
         });
     }
 
-    // Validate age
-    if (typeof age !== "number" || age <= 0) {
-        return res.status(400).json({
-            message: "Age must be a positive number."
+    if (emailExists(email)) {
+        return res.status(409).json({
+            message: "A student with this email already exists."
         });
     }
 
-    // Generate a unique ID
-    const newId = students.length > 0
-        ? Math.max(...students.map(student => student.id)) + 1
-        : 1;
-
-    // Create student
     const newStudent = {
-        id: newId,
-        name,
+        id: generateStudentId(),
+        name: name.trim(),
         age,
-        course,
-        email
+        course: course.trim(),
+        email: email.trim().toLowerCase()
     };
 
-    // Add student
     students.push(newStudent);
 
     res.status(201).json({
-        message: "Student created successfully!",
+        message: "Student created successfully.",
         data: newStudent
     });
 });
-
 
 // PUT: Update an existing student
 app.put("/api/students/:id", (req, res) => {
     const studentId = Number(req.params.id);
 
-    // Validate the ID
     if (!Number.isInteger(studentId) || studentId <= 0) {
         return res.status(400).json({
             message: "Please provide a valid student ID."
         });
     }
 
-    // Find the student
-    const student = students.find(student => student.id === studentId);
+    const student = students.find(
+        student => student.id === studentId
+    );
 
-    // Check whether the student exists
     if (!student) {
         return res.status(404).json({
             message: `Student with ID ${studentId} was not found.`
         });
     }
 
-    // Get updated information
-    const { name, age, course, email } = req.body;
+    const { name, age, course, email } = req.body || {};
 
-    // Validate required fields
-    if (!name || !age || !course || !email) {
+    const validationError = validateStudentData(req.body);
+
+    if (validationError) {
         return res.status(400).json({
-            message: "Please provide name, age, course, and email."
+            message: validationError
         });
     }
 
-    // Validate age
-    if (typeof age !== "number" || age <= 0) {
-        return res.status(400).json({
-            message: "Age must be a positive number."
+    if (emailExists(email, studentId)) {
+        return res.status(409).json({
+            message: "Another student is already using this email."
         });
     }
 
-    // Update the existing student
-    student.name = name;
+    student.name = name.trim();
     student.age = age;
-    student.course = course;
-    student.email = email;
+    student.course = course.trim();
+    student.email = email.trim().toLowerCase();
 
-    // Return updated student
     res.status(200).json({
-        message: "Student updated successfully!",
+        message: "Student updated successfully.",
         data: student
     });
 });
-
 
 // DELETE: Remove a student
 app.delete("/api/students/:id", (req, res) => {
     const studentId = Number(req.params.id);
 
-    // Validate the ID
     if (!Number.isInteger(studentId) || studentId <= 0) {
         return res.status(400).json({
             message: "Please provide a valid student ID."
         });
     }
 
-    // Find the student's index
     const studentIndex = students.findIndex(
         student => student.id === studentId
     );
 
-    // Check whether the student exists
     if (studentIndex === -1) {
         return res.status(404).json({
             message: `Student with ID ${studentId} was not found.`
         });
     }
 
-    // Remove the student and keep the deleted record
     const deletedStudent = students.splice(studentIndex, 1)[0];
 
-    // Return success response
     res.status(200).json({
-        message: "Student deleted successfully!",
+        message: "Student deleted successfully.",
         data: deletedStudent
+    });
+});
+
+// Handle requests to routes that do not exist
+app.use((req, res) => {
+    res.status(404).json({
+        message: `Route ${req.originalUrl} not found.`
+    });
+});
+
+// Centralized error handling middleware
+app.use((err, req, res, next) => {
+    console.error(err.stack);
+
+    res.status(500).json({
+        message: "Something went wrong on the server."
     });
 });
 
