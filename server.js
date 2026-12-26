@@ -163,6 +163,40 @@ app.put("/api/students/:id", (req, res) => {
     });
 });
 
+
+// DELETE: Remove a student
+app.delete("/api/students/:id", (req, res) => {
+    const studentId = Number(req.params.id);
+
+    // Validate the ID
+    if (!Number.isInteger(studentId) || studentId <= 0) {
+        return res.status(400).json({
+            message: "Please provide a valid student ID."
+        });
+    }
+
+    // Find the student's index
+    const studentIndex = students.findIndex(
+        student => student.id === studentId
+    );
+
+    // Check whether the student exists
+    if (studentIndex === -1) {
+        return res.status(404).json({
+            message: `Student with ID ${studentId} was not found.`
+        });
+    }
+
+    // Remove the student and keep the deleted record
+    const deletedStudent = students.splice(studentIndex, 1)[0];
+
+    // Return success response
+    res.status(200).json({
+        message: "Student deleted successfully!",
+        data: deletedStudent
+    });
+});
+
 // Start server
 app.listen(PORT, () => {
     console.log(`Server is running on http://localhost:${PORT}`);
