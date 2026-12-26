@@ -4,7 +4,7 @@ const express = require("express");
 const app = express();
 const PORT = 3000;
 
-// Middleware: allows our server to receive JSON data
+// Middleware
 app.use(express.json());
 
 // Temporary student storage
@@ -42,6 +42,34 @@ app.get("/api/students", (req, res) => {
     });
 });
 
+// GET: Retrieve a student by ID
+app.get("/api/students/:id", (req, res) => {
+    const studentId = Number(req.params.id);
+
+    // Validate the ID
+    if (!Number.isInteger(studentId) || studentId <= 0) {
+        return res.status(400).json({
+            message: "Please provide a valid student ID."
+        });
+    }
+
+    // Find the student
+    const student = students.find(student => student.id === studentId);
+
+    // Check whether the student exists
+    if (!student) {
+        return res.status(404).json({
+            message: `Student with ID ${studentId} was not found.`
+        });
+    }
+
+    // Return the student
+    res.status(200).json({
+        message: "Student retrieved successfully",
+        data: student
+    });
+});
+
 // POST: Create a new student
 app.post("/api/students", (req, res) => {
     const { name, age, course, email } = req.body;
@@ -60,12 +88,12 @@ app.post("/api/students", (req, res) => {
         });
     }
 
-    // Generate a new unique ID
+    // Generate a unique ID
     const newId = students.length > 0
         ? Math.max(...students.map(student => student.id)) + 1
         : 1;
 
-    // Create the new student
+    // Create student
     const newStudent = {
         id: newId,
         name,
@@ -74,10 +102,9 @@ app.post("/api/students", (req, res) => {
         email
     };
 
-    // Add student to the array
+    // Add student
     students.push(newStudent);
 
-    // Send success response
     res.status(201).json({
         message: "Student created successfully!",
         data: newStudent
