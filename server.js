@@ -111,6 +111,58 @@ app.post("/api/students", (req, res) => {
     });
 });
 
+
+// PUT: Update an existing student
+app.put("/api/students/:id", (req, res) => {
+    const studentId = Number(req.params.id);
+
+    // Validate the ID
+    if (!Number.isInteger(studentId) || studentId <= 0) {
+        return res.status(400).json({
+            message: "Please provide a valid student ID."
+        });
+    }
+
+    // Find the student
+    const student = students.find(student => student.id === studentId);
+
+    // Check whether the student exists
+    if (!student) {
+        return res.status(404).json({
+            message: `Student with ID ${studentId} was not found.`
+        });
+    }
+
+    // Get updated information
+    const { name, age, course, email } = req.body;
+
+    // Validate required fields
+    if (!name || !age || !course || !email) {
+        return res.status(400).json({
+            message: "Please provide name, age, course, and email."
+        });
+    }
+
+    // Validate age
+    if (typeof age !== "number" || age <= 0) {
+        return res.status(400).json({
+            message: "Age must be a positive number."
+        });
+    }
+
+    // Update the existing student
+    student.name = name;
+    student.age = age;
+    student.course = course;
+    student.email = email;
+
+    // Return updated student
+    res.status(200).json({
+        message: "Student updated successfully!",
+        data: student
+    });
+});
+
 // Start server
 app.listen(PORT, () => {
     console.log(`Server is running on http://localhost:${PORT}`);
